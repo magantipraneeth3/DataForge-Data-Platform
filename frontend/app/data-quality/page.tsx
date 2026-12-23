@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { apiFetch, getToken } from "../../lib/api";
 
 type QualityResult = {
@@ -19,7 +20,24 @@ type DatasetOption = {
 };
 
 export default function DataQualityPage() {
-  const [datasetId, setDatasetId] = useState("");
+  return (
+    <Suspense
+      fallback={
+        <main className="flex min-h-screen items-center justify-center bg-slate-950 text-slate-400">
+          Loading data quality...
+        </main>
+      }
+    >
+      <DataQualityContent />
+    </Suspense>
+  );
+}
+
+function DataQualityContent() {
+  const searchParams = useSearchParams();
+  const queryDatasetId = searchParams.get("dataset_id")?.trim() ?? "";
+  const [manualDatasetId, setManualDatasetId] = useState<string>();
+  const datasetId = manualDatasetId ?? queryDatasetId;
   const [datasets, setDatasets] = useState<DatasetOption[]>([]);
   const [datasetsLoading, setDatasetsLoading] = useState(true);
 
@@ -35,7 +53,7 @@ export default function DataQualityPage() {
     "Enter a Dataset ID or select a dataset to begin."
   );
 
-  const loadLatestQuality = async (id: string) => {
+  const loadLatestQuality = useCallback(async (id: string) => {
     const token = getToken();
     if (!token) {
       setError("Your session has expired. Please log in again.");
@@ -83,18 +101,18 @@ export default function DataQualityPage() {
     } finally {
       setLoadingLatest(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    const queryDatasetId = new URLSearchParams(window.location.search)
-      .get("dataset_id")
-      ?.trim();
+    if (!queryDatasetId) return;
 
-    if (queryDatasetId) {
-      setDatasetId(queryDatasetId);
+    const requestId = window.setTimeout(() => {
       void loadLatestQuality(queryDatasetId);
-    }
+    }, 0);
+    return () => window.clearTimeout(requestId);
+  }, [loadLatestQuality, queryDatasetId]);
 
+  useEffect(() => {
     const loadDatasets = async () => {
       const token = getToken();
       if (!token) {
@@ -184,7 +202,7 @@ export default function DataQualityPage() {
   };
 
   const handleDatasetChange = (id: string) => {
-    setDatasetId(id);
+    setManualDatasetId(id);
     setResult(null);
     setError("");
     setSuccess("");

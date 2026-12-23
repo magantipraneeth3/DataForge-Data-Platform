@@ -114,7 +114,12 @@ export default function DatasetsPage() {
 
   const handleUpload = async () => {
     if (!selectedFile) {
-      setError("Please select a CSV file first.");
+      setError("Please select a CSV, JSON, or XLSX file first.");
+      return;
+    }
+
+    if (selectedFile.size > 50 * 1024 * 1024) {
+      setError("Choose a file that is 50 MiB or smaller.");
       return;
     }
 
@@ -126,7 +131,7 @@ export default function DatasetsPage() {
     try {
       const createResponse = await apiFetch("/datasets", {
         method: "POST",
-        body: JSON.stringify({ name: selectedFile.name }),
+        body: JSON.stringify({ name: selectedFile.name.slice(0, 150) }),
       });
       const createdDataset = await createResponse
         .json()
@@ -312,7 +317,7 @@ export default function DatasetsPage() {
             </h2>
 
             <p className="mt-1 text-sm text-slate-500">
-              Upload a CSV dataset to begin processing.
+              Upload a CSV, JSON, or XLSX dataset up to 50 MiB.
             </p>
           </div>
 
@@ -322,7 +327,7 @@ export default function DatasetsPage() {
             </div>
 
             <h3 className="mt-4 text-sm font-medium">
-              Select a CSV file
+              Select a data file
             </h3>
 
             <p className="mt-2 text-xs text-slate-600">
@@ -332,7 +337,7 @@ export default function DatasetsPage() {
             <input
               id="dataset-file"
               type="file"
-              accept=".csv,text/csv"
+              accept=".csv,.json,.xlsx,text/csv,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               onChange={handleFileChange}
               className="mx-auto mt-6 block max-w-full text-sm text-slate-400 file:mr-4 file:rounded-lg file:border-0 file:bg-slate-800 file:px-4 file:py-2 file:text-sm file:font-medium file:text-slate-300 hover:file:bg-slate-700"
             />

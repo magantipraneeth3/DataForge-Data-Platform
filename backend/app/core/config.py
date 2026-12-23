@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -24,6 +25,25 @@ class Settings(BaseSettings):
         env_file=BASE_DIR / ".env",
         extra="ignore",
     )
+
+    @model_validator(mode="after")
+    def validate_production_security(self):
+        if self.app_env.strip().lower() not in {"prod", "production"}:
+            return self
+
+        if self.debug:
+            raise ValueError("DEBUG must be false in production.")
+
+        secret = self.jwt_secret_key.strip()
+        if len(secret.encode("utf-8")) < 32 or secret.lower().startswith("replace-"):
+            raise ValueError(
+                "JWT_SECRET_KEY must contain at least 32 bytes of random data in production."
+            )
+
+        if self.jwt_algorithm not in {"HS256", "HS384", "HS512"}:
+            raise ValueError("JWT_ALGORITHM must use a supported HMAC algorithm.")
+
+        return self
 
 
 settings = Settings()

@@ -1,8 +1,10 @@
+import logging
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
 
 from app.api.dependencies import get_current_user
 from app.core.database import get_db
@@ -19,6 +21,7 @@ router = APIRouter(
     prefix="/data-quality",
     tags=["Data Quality"],
 )
+logger = logging.getLogger(__name__)
 
 
 @router.post(
@@ -81,14 +84,16 @@ async def analyze_data_quality(
         )
 
     try:
-        analysis = analyze_dataset(
-            data_source.file_path
+        analysis = await run_in_threadpool(
+            analyze_dataset,
+            data_source.file_path,
         )
     except Exception as exc:
+        logger.exception("Data quality analysis failed for dataset %s", dataset.id)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Data quality analysis failed: {exc}",
-        )
+            detail="Data quality analysis failed. Verify the uploaded file and try again.",
+        ) from exc
 
     result = DataQualityResult(
         organization_id=current_user.organization_id,

@@ -85,4 +85,4 @@ docker compose ps
 
 The frontend and API ports are bound to loopback; Caddy is the public entry point. Back up the PostgreSQL and upload volumes regularly. Do not expose PostgreSQL or Redis directly to the internet.
 
-Airflow remains optional and is not part of the public production stack. Its separate Compose file uses local-development credentials; secure it before deploying or exposing its web UI.
+Airflow remains optional and is not part of the public production stack. To start it locally, set `AIRFLOW_DB_PASSWORD`, `AIRFLOW_ADMIN_PASSWORD`, and `AIRFLOW_WEB_SECRET_KEY` in `.env`, then run `docker compose --project-directory . -f airflow/docker-compose.yml up -d`. The UI binds to `127.0.0.1:8081`; the DAG uses `backend/test_data/customers.csv` unless `DATAFORGE_DATASET_PATH` is set. Custom dataset paths must also be mounted into the Airflow containers. The DAG loads to the main PostgreSQL service using the database settings from `.env`; it receives only the dataset and output folders, not the project root or `.env` file.

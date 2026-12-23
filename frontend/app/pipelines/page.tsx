@@ -9,7 +9,7 @@ type Pipeline = {
   id: string;
   name: string;
   description?: string | null;
-  dataset_id: string;
+  dataset_id?: string | null;
   is_active?: boolean;
   created_at?: string;
   updated_at?: string;
@@ -531,10 +531,12 @@ export default function PipelinesPage() {
                             Dataset ID
                           </p>
                           <p className="mt-1 break-all font-mono text-sm text-slate-100">
-                            {pipeline.dataset_id}
+                            {pipeline.dataset_id ?? "No dataset linked"}
                           </p>
                           <p className="mt-1 text-xs text-slate-500">
-                            {datasets.find((dataset) => dataset.id === pipeline.dataset_id)?.name ?? "Dataset"}
+                            {pipeline.dataset_id
+                              ? datasets.find((dataset) => dataset.id === pipeline.dataset_id)?.name ?? "Dataset"
+                              : "Create a new pipeline linked to a dataset to run it."}
                           </p>
                         </div>
                         {latestRun?.status === "completed" && (
@@ -568,7 +570,8 @@ export default function PipelinesPage() {
                       }
                       disabled={
                         runningPipeline === pipeline.id ||
-                        pipeline.is_active === false
+                        pipeline.is_active === false ||
+                        !pipeline.dataset_id
                       }
                       className="shrink-0 rounded-xl bg-blue-600 px-6 py-3 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
                     >

@@ -6,8 +6,12 @@ from uuid import uuid4
 
 import pytest
 from fastapi import HTTPException
+from fastapi.testclient import TestClient
 
+from app.api.dependencies import get_current_user
 from app.api.analytics import get_dataset_analytics, get_pipeline_analytics
+from app.core.database import get_db
+from app.main import app
 from app.services.data_quality import analyze_dataset, clean_dataset_dates
 
 
@@ -19,6 +23,27 @@ class StubDatabase:
     async def scalar(self, statement):
         self.statements.append(statement)
         return next(self.results)
+
+
+class PermissionDatabase:
+    async def scalar(self, statement):
+        return None
+
+
+def test_customer_churn_records_are_admin_only(monkeypatch) -> None:
+    async def current_analyst():
+        return SimpleNamespace(id=uuid4(), role="analyst")
+
+    async def database_session():
+        return PermissionDatabase()
+
+    monkeypatch.setitem(app.dependency_overrides, get_current_user, current_analyst)
+    monkeypatch.setitem(app.dependency_overrides, get_db, database_session)
+
+    with TestClient(app) as client:
+        response = client.get("/analytics/customer-churn")
+
+    assert response.status_code == 403
 
 
 def test_dataset_analytics_returns_analysis_for_organization_dataset(

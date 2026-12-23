@@ -31,15 +31,16 @@ def resolve_project_root() -> Path:
 
 PROJECT_ROOT = resolve_project_root()
 
-DATASET_PATH = (
-    PROJECT_ROOT
-    / "backend"
-    / "storage"
-    / "uploads"
-    / "19286b54-4fba-4410-a1d1-fd8a65b24814"
-    / "a1b07f45-d01b-49d5-8044-8cc32a74ceb1"
-    / "customers.csv"
-)
+def resolve_dataset_path() -> Path:
+    configured_path = os.getenv("DATAFORGE_DATASET_PATH")
+    if configured_path:
+        path = Path(configured_path).expanduser()
+        return path if path.is_absolute() else PROJECT_ROOT / path
+
+    return PROJECT_ROOT / "backend" / "test_data" / "customers.csv"
+
+
+DATASET_PATH = resolve_dataset_path()
 
 PROCESSED_PATH = (
     PROJECT_ROOT
@@ -50,20 +51,9 @@ PROCESSED_PATH = (
 )
 
 
-def build_database_url() -> str:
+def build_database_url() -> str | None:
     env_url = os.getenv("DATAFORGE_DATABASE_URL")
-    if env_url:
-        return env_url
-
-    db_user = os.getenv("POSTGRES_USER", "dataforge_user")
-    db_password = os.getenv("POSTGRES_PASSWORD", "dataforge_password")
-    db_host = os.getenv("POSTGRES_HOST", "host.docker.internal")
-    db_port = os.getenv("POSTGRES_PORT", "5434")
-    db_name = os.getenv("POSTGRES_DB", "dataforge")
-
-    return (
-        f"postgresql+psycopg2://{db_user}:{db_password}@{db_host}:{db_port}/{db_name}"
-    )
+    return env_url or None
 
 
 DATABASE_URL = build_database_url()
@@ -242,6 +232,11 @@ def load_data():
 
 def load_to_postgresql():
     print("Loading transformed data into PostgreSQL...")
+
+    if not DATABASE_URL:
+        raise RuntimeError(
+            "Set DATAFORGE_DATABASE_URL before running this Airflow pipeline."
+        )
 
     if not PROCESSED_PATH.exists():
         raise FileNotFoundError(

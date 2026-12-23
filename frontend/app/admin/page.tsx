@@ -54,7 +54,6 @@ type AdminOverview = {
 export default function AdminPage() {
   const router = useRouter();
 
-  const [user, setUser] = useState<User | null>(null);
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -82,8 +81,6 @@ export default function AdminPage() {
           router.replace("/dashboard");
           return;
         }
-
-        setUser(data);
 
         const overviewResponse = await apiFetch("/admin/overview");
         if (overviewResponse.status === 401) {

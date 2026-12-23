@@ -11,7 +11,7 @@ from app.models.pipeline_run import PipelineRun
 from app.models.role import Role
 from app.models.user import User
 from app.models.user_role import UserRole
-from app.services.rbac import get_effective_role, require_permission
+from app.services.rbac import normalize_role, require_permission
 
 
 router = APIRouter(prefix="/admin", tags=["Administration"])
@@ -30,8 +30,24 @@ async def get_admin_overview(
         ).all()
     )
     user_by_id = {user.id: user for user in users}
+    admin_user_ids = set(
+        (
+            await db.scalars(
+                select(UserRole.user_id)
+                .join(Role, Role.id == UserRole.role_id)
+                .where(
+                    func.lower(func.trim(Role.name)) == "admin",
+                    Role.is_active.is_(True),
+                )
+            )
+        ).all()
+    )
     user_roles = {
-        user.id: await get_effective_role(user, db)
+        user.id: (
+            "admin"
+            if user.id in admin_user_ids
+            else normalize_role(user.role)
+        )
         for user in users
     }
     active_users = [user for user in users if user.is_active]

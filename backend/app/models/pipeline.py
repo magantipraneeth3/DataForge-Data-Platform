@@ -64,9 +64,9 @@ class Pipeline(Base):
         nullable=False,
     )
 
-    dataset_id: Mapped[UUID] = mapped_column(
+    dataset_id: Mapped[UUID | None] = mapped_column(
         PGUUID(as_uuid=True),
         ForeignKey("datasets.id", ondelete="CASCADE"),
-        nullable=False,
+        nullable=True,
         index=True,
     )

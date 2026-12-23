@@ -117,6 +117,12 @@ async def run_pipeline(
             detail="Pipeline not found.",
         )
 
+    if pipeline.dataset_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This pipeline is not linked to a dataset. Create a new pipeline with a dataset before running it.",
+        )
+
     pipeline_run = PipelineRun(
         organization_id=current_user.organization_id,
         pipeline_id=pipeline.id,
@@ -151,10 +157,11 @@ async def run_pipeline(
         logger.exception("Pipeline run %s failed to dispatch", pipeline_run.id)
         pipeline_run.status = "failed"
         pipeline_run.completed_at = datetime.now(timezone.utc)
-        pipeline_run.error_message = str(exc)[:1000]
+        failure_message = "Pipeline could not be queued because Redis or the Celery worker is unavailable."
+        pipeline_run.error_message = failure_message
         pipeline_task.status = "failed"
         pipeline_task.completed_at = datetime.now(timezone.utc)
-        pipeline_task.error_message = str(exc)
+        pipeline_task.error_message = failure_message
         await db.commit()
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

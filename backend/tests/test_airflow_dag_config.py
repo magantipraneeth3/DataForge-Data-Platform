@@ -1,4 +1,5 @@
 import importlib.util
+import os
 import sys
 import types
 from pathlib import Path
@@ -40,12 +41,22 @@ def _load_dag_module():
     return module
 
 
-def test_airflow_dag_uses_project_root_and_dataforge_db_defaults():
+def test_airflow_dag_uses_portable_dataset_path_and_requires_database_url(
+    monkeypatch,
+):
+    monkeypatch.delenv("DATAFORGE_DATASET_PATH", raising=False)
+    monkeypatch.delenv("DATAFORGE_DATABASE_URL", raising=False)
     dag_module = _load_dag_module()
 
     assert dag_module.PROJECT_ROOT.exists()
+    assert dag_module.DATASET_PATH == (
+        dag_module.PROJECT_ROOT / "backend" / "test_data" / "customers.csv"
+    )
     assert dag_module.DATASET_PATH.exists()
-    assert "dataforge_user" in dag_module.DATABASE_URL
-    assert "dataforge_password" in dag_module.DATABASE_URL
-    assert "5434" in dag_module.DATABASE_URL
-    assert "dataforge" in dag_module.DATABASE_URL
+    assert dag_module.DATABASE_URL is None
+
+    monkeypatch.setenv(
+        "DATAFORGE_DATABASE_URL",
+        "postgresql+psycopg2://dataforge_user:secret@db:5432/dataforge",
+    )
+    assert dag_module.build_database_url() == os.environ["DATAFORGE_DATABASE_URL"]

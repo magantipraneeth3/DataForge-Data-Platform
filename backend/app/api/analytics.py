@@ -1,11 +1,12 @@
+import logging
 from datetime import date
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
 
-from app.api.dependencies import get_current_user
 from app.core.database import get_db
 from app.models.data_source import DataSource
 from app.models.dataset import Dataset
@@ -20,16 +21,18 @@ router = APIRouter(
     prefix="/analytics",
     tags=["Analytics"],
 )
+logger = logging.getLogger(__name__)
 
 
-def build_analytics_response(
+async def build_analytics_response(
     dataset: Dataset,
     data_source: DataSource,
     offset: int,
     limit: int,
 ):
     try:
-        analysis = analyze_dataset(
+        analysis = await run_in_threadpool(
+            analyze_dataset,
             data_source.file_path,
             offset=offset,
             limit=limit,
@@ -41,9 +44,10 @@ def build_analytics_response(
             detail="The uploaded dataset file could not be found.",
         ) from exc
     except Exception as exc:
+        logger.exception("Unable to analyze dataset %s", dataset.id)
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail=f"Unable to analyze this dataset: {exc}",
+            detail="Unable to analyze this dataset. Verify its format and try again.",
         ) from exc
 
     return {
@@ -100,7 +104,7 @@ async def get_dataset_analytics(
             detail="No uploaded data source found for this dataset.",
         )
 
-    return build_analytics_response(dataset, data_source, offset, limit)
+    return await build_analytics_response(dataset, data_source, offset, limit)
 
 
 @router.get("/pipelines/{pipeline_or_run_id}")
@@ -182,13 +186,15 @@ async def get_pipeline_analytics(
             detail="This run has no cleaned dataset. Run the pipeline again.",
         )
 
-    return build_analytics_response(dataset, data_source, offset, limit)
+    return await build_analytics_response(dataset, data_source, offset, limit)
 
 
 @router.get("/customer-churn")
 async def get_customer_churn_analytics(
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(
+        require_permission("admin:manage")
+    ),
 ):
     """
     Return customer churn records loaded by the
@@ -219,16 +225,19 @@ async def get_customer_churn_analytics(
         }
 
     except Exception as exc:
+        logger.exception("Unable to load customer churn analytics")
         raise HTTPException(
             status_code=500,
-            detail=f"Unable to load analytics data: {str(exc)}",
-        )
+            detail="Unable to load analytics data.",
+        ) from exc
 
 
 @router.get("/customer-churn/summary")
 async def get_customer_churn_summary(
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(
+        require_permission("analytics:read")
+    ),
 ):
     """
     Return customer churn KPI metrics.
@@ -289,7 +298,8 @@ async def get_customer_churn_summary(
         }
 
     except Exception as exc:
+        logger.exception("Unable to calculate customer churn summary")
         raise HTTPException(
             status_code=500,
-            detail=f"Unable to calculate analytics summary: {str(exc)}",
-        )
+            detail="Unable to calculate analytics summary.",
+        ) from exc

@@ -21,6 +21,7 @@ PERMISSIONS = [
     "dataset:delete",
     "pipeline:run",
     "analytics:read",
+    "admin:manage",
 ]
 
 
