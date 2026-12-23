@@ -1,0 +1,38 @@
+services:
+  - type: web
+    name: dataforge-demo-api
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    startCommand: python render_start.py
+    healthCheckPath: /health/database
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: JWT_ALGORITHM
+        value: HS256
+      - key: ACCESS_TOKEN_EXPIRE_MINUTES
+        value: "30"
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: dataforge-demo-redis
+          property: connectionString
+      - key: CORS_ORIGINS
+        sync: false
+    autoDeploy: true
+
+  - type: keyvalue
+    name: dataforge-demo-redis
+    plan: free
+    region: oregon
+    maxmemoryPolicy: noeviction
+    ipAllowList: []

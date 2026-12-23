@@ -36,3 +36,34 @@ def test_production_settings_reject_debug_mode() -> None:
             database_url="postgresql+asyncpg://localhost/dataforge",
             jwt_secret_key="a" * 64,
         )
+
+
+@pytest.mark.parametrize(
+    ("database_url", "expected"),
+    [
+        (
+            "postgres://user:password@host:5432/dataforge",
+            "postgresql+asyncpg://user:password@host:5432/dataforge",
+        ),
+        (
+            "postgresql://user:password@host:5432/dataforge",
+            "postgresql+asyncpg://user:password@host:5432/dataforge",
+        ),
+        (
+            "postgresql+asyncpg://user:password@host:5432/dataforge",
+            "postgresql+asyncpg://user:password@host:5432/dataforge",
+        ),
+        (
+            "postgresql://user:password@host:5432/dataforge?sslmode=require",
+            "postgresql+asyncpg://user:password@host:5432/dataforge?ssl=require",
+        ),
+    ],
+)
+def test_settings_normalize_hosted_postgres_url(database_url: str, expected: str) -> None:
+    settings = Settings(
+        _env_file=None,
+        database_url=database_url,
+        jwt_secret_key="a" * 64,
+    )
+
+    assert settings.database_url == expected

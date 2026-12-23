@@ -1,6 +1,7 @@
 from pathlib import Path
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-from pydantic import model_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -25,6 +26,32 @@ class Settings(BaseSettings):
         env_file=BASE_DIR / ".env",
         extra="ignore",
     )
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def normalize_postgres_url(cls, value: str) -> str:
+        """Accept hosted PostgreSQL URLs and map SSL options for asyncpg."""
+        if not isinstance(value, str):
+            return value
+
+        if value.startswith("postgres://"):
+            value = "postgresql+asyncpg://" + value.removeprefix("postgres://")
+        elif value.startswith("postgresql://"):
+            value = "postgresql+asyncpg://" + value.removeprefix("postgresql://")
+
+        parts = urlsplit(value)
+        query = parse_qsl(parts.query, keep_blank_values=True)
+        if any(name == "sslmode" for name, _ in query):
+            has_ssl = any(name == "ssl" for name, _ in query)
+            query = [
+                ("ssl" if name == "sslmode" else name, option)
+                for name, option in query
+                if name != "sslmode" or not has_ssl
+            ]
+            value = urlunsplit(
+                (parts.scheme, parts.netloc, parts.path, urlencode(query), parts.fragment)
+            )
+        return value
 
     @model_validator(mode="after")
     def validate_production_security(self):
