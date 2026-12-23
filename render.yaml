@@ -6,7 +6,6 @@ services:
     region: oregon
     dockerfilePath: ./backend/Dockerfile
     dockerContext: .
-    startCommand: python render_start.py
     healthCheckPath: /health/database
     envVars:
       - key: APP_ENV

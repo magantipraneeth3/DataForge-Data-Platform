@@ -47,6 +47,7 @@ services:
     restart: unless-stopped
     env_file: .env
     environment: *backend-environment
+    command: ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]
     depends_on:
       postgres:
         condition: service_healthy
