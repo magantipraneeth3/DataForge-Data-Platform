@@ -4,10 +4,13 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
 from fastapi import File, UploadFile
 from app.models.data_source import DataSource
+from app.models.data_quality_result import DataQualityResult
 from app.models.dataset_version import DatasetVersion
 from app.services.data_ingestion import save_and_validate_file
+from app.services.data_quality import analyze_dataset
 from app.api.dependencies import get_current_user
 from app.core.database import get_db
 from app.models.dataset import Dataset
@@ -202,6 +205,20 @@ async def upload_dataset_file(
 
     file_path = Path(ingestion_result["file_path"])
     try:
+        # Calculate quality as part of the upload so the result is ready when
+        # the frontend opens analytics. pandas work runs off the event loop.
+        analysis = await run_in_threadpool(
+            analyze_dataset,
+            str(file_path),
+        )
+    except Exception as exc:
+        file_path.unlink(missing_ok=True)
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="The uploaded dataset could not be analyzed. Verify the file and try again.",
+        ) from exc
+
+    try:
         # Serialize version allocation per dataset. Uploads use unique file
         # paths, so the lock only protects the version number and DB records.
         dataset = await db.scalar(
@@ -247,6 +264,22 @@ async def upload_dataset_file(
 
         db.add(version)
         db.add(data_source)
+        await db.flush()
+
+        quality_result = DataQualityResult(
+            organization_id=current_user.organization_id,
+            dataset_id=dataset.id,
+            dataset_version_id=version.id,
+            created_by=current_user.id,
+            total_rows=analysis["total_rows"],
+            total_columns=analysis["total_columns"],
+            missing_values=analysis["missing_values"],
+            duplicate_rows=analysis["duplicate_rows"],
+            quality_score=analysis["quality_score"],
+            column_statistics=analysis["column_statistics"],
+        )
+        db.add(quality_result)
+        await db.flush()
         await db.commit()
     except HTTPException:
         await db.rollback()
@@ -269,4 +302,10 @@ async def upload_dataset_file(
         "row_count": ingestion_result["row_count"],
         "column_count": ingestion_result["column_count"],
         "columns": ingestion_result["columns"],
+        "quality_analysis": {
+            "result_id": str(quality_result.id),
+            "quality_score": quality_result.quality_score,
+            "missing_values": quality_result.missing_values,
+            "duplicate_rows": quality_result.duplicate_rows,
+        },
     }

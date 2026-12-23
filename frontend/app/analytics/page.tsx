@@ -366,6 +366,12 @@ function DatasetAnalysisSelector() {
             <AnalysisMetric label="Duplicate rows" value={analysis.analytics.duplicate_rows} />
             <AnalysisMetric label="Quality score" value={`${analysis.analytics.quality_score}%`} />
           </dl>
+          <Link
+            href={`/data-quality?dataset_id=${encodeURIComponent(analysis.dataset_id)}`}
+            className="mt-4 inline-flex text-sm font-medium text-emerald-300 hover:text-emerald-200"
+          >
+            View saved data quality report →
+          </Link>
 
           <div className="mt-8 grid gap-5 xl:grid-cols-2">
             <ChartPanel title="Numeric averages">

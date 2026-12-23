@@ -32,6 +32,8 @@ docker compose ps
 
 Open <http://localhost:3000> for the app, <http://localhost:8000/docs> for API documentation, and <http://localhost:8000/health/database> to verify database connectivity. Uploaded files and database/Redis state use persistent Docker volumes. `docker compose down` stops services without deleting those volumes.
 
+When a Data Engineer or Admin uploads a CSV, JSON, or XLSX dataset, DataForge validates and stores a version, calculates and saves its initial quality report, then opens Analytics for the dataset. Analytics shows a data preview, numeric and categorical summaries, missing and duplicate counts, and a quality score. The Data Quality page links to the saved report. A pipeline can still be run separately to normalize date columns and save a cleaned version.
+
 If a local port is already occupied, change `POSTGRES_PORT`, `REDIS_PORT`, `API_PORT`, or `FRONTEND_PORT` in `.env`.
 
 ## Source Development
