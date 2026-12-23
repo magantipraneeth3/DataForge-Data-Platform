@@ -54,8 +54,12 @@ def test_production_settings_reject_debug_mode() -> None:
             "postgresql+asyncpg://user:password@host:5432/dataforge",
         ),
         (
-            "postgresql://user:password@host:5432/dataforge?sslmode=require",
-            "postgresql+asyncpg://user:password@host:5432/dataforge?ssl=require",
+            "postgresql://user:password@host:5432/dataforge?sslmode=require&channel_binding=require",
+            "postgresql+asyncpg://user:password@host:5432/dataforge?ssl=verify-full",
+        ),
+        (
+            "postgresql://user:password@host:5432/dataforge?sslmode=verify-ca&channel_binding=require",
+            "postgresql+asyncpg://user:password@host:5432/dataforge?ssl=verify-ca",
         ),
     ],
 )

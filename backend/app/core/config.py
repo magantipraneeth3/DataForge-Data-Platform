@@ -41,15 +41,28 @@ class Settings(BaseSettings):
 
         parts = urlsplit(value)
         query = parse_qsl(parts.query, keep_blank_values=True)
-        if any(name == "sslmode" for name, _ in query):
-            has_ssl = any(name == "ssl" for name, _ in query)
-            query = [
-                ("ssl" if name == "sslmode" else name, option)
-                for name, option in query
-                if name != "sslmode" or not has_ssl
-            ]
+        has_ssl = any(name == "ssl" for name, _ in query)
+        normalized_query: list[tuple[str, str]] = []
+        for name, option in query:
+            if name == "channel_binding":
+                # asyncpg does not accept this libpq-only connection option.
+                continue
+            if name == "sslmode":
+                if not has_ssl:
+                    ssl_option = "verify-full" if option == "require" else option
+                    normalized_query.append(("ssl", ssl_option))
+                continue
+            normalized_query.append((name, option))
+
+        if normalized_query != query:
             value = urlunsplit(
-                (parts.scheme, parts.netloc, parts.path, urlencode(query), parts.fragment)
+                (
+                    parts.scheme,
+                    parts.netloc,
+                    parts.path,
+                    urlencode(normalized_query),
+                    parts.fragment,
+                )
             )
         return value
 
