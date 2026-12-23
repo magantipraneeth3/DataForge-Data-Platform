@@ -1,11 +1,30 @@
+import ssl
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
+import certifi
 from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 BASE_DIR = Path(__file__).resolve().parents[3]
+
+
+def database_connect_args(database_url: str) -> dict[str, object]:
+    """Build asyncpg TLS options using the installed public CA bundle.
+
+    asyncpg's ``ssl=verify-full`` string looks for ``~/.postgresql/root.crt``.
+    Containers do not have that user-specific file, so pass an explicit context
+    backed by certifi instead. Hostname and certificate checks stay enabled.
+    """
+    ssl_mode = dict(parse_qsl(urlsplit(database_url).query)).get("ssl", "").lower()
+    if ssl_mode not in {"require", "verify-ca", "verify-full"}:
+        return {}
+
+    context = ssl.create_default_context(cafile=certifi.where())
+    if ssl_mode == "verify-ca":
+        context.check_hostname = False
+    return {"ssl": context}
 
 
 class Settings(BaseSettings):

@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from alembic import context
 
-from app.core.config import settings
+from app.core.config import database_connect_args, settings
 from app.core.database import Base
 from app.models import (
     Organization,
@@ -71,6 +71,7 @@ async def run_async_migrations() -> None:
         config.get_section(config.config_ini_section),
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
+        connect_args=database_connect_args(settings.database_url),
     )
 
     async with connectable.connect() as connection:

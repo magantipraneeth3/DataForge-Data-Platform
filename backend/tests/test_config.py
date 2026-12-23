@@ -1,7 +1,9 @@
+import ssl
+
 import pytest
 from pydantic import ValidationError
 
-from app.core.config import Settings
+from app.core.config import Settings, database_connect_args
 
 
 def test_production_settings_reject_weak_jwt_secret() -> None:
@@ -71,3 +73,25 @@ def test_settings_normalize_hosted_postgres_url(database_url: str, expected: str
     )
 
     assert settings.database_url == expected
+
+
+def test_database_connect_args_use_public_ca_bundle_for_verified_tls() -> None:
+    connect_args = database_connect_args(
+        "postgresql+asyncpg://user:password@host/dataforge?ssl=verify-full"
+    )
+
+    context = connect_args["ssl"]
+    assert isinstance(context, ssl.SSLContext)
+    assert context.check_hostname is True
+    assert context.verify_mode == ssl.CERT_REQUIRED
+
+
+def test_database_connect_args_disable_hostname_check_only_for_verify_ca() -> None:
+    connect_args = database_connect_args(
+        "postgresql+asyncpg://user:password@host/dataforge?ssl=verify-ca"
+    )
+
+    context = connect_args["ssl"]
+    assert isinstance(context, ssl.SSLContext)
+    assert context.check_hostname is False
+    assert context.verify_mode == ssl.CERT_REQUIRED
